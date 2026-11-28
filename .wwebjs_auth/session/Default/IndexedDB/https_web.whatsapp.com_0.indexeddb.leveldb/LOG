@@ -1,0 +1,42 @@
+2026/10/16-12:06:46.902 51d8 Reusing MANIFEST C:\Users\Itzel Dominguez\Desktop\PROYECTO MIGA Y CREMA\.wwebjs_auth\session\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/MANIFEST-000001
+2026/10/16-12:06:46.903 51d8 Recovering log #1812
+2026/10/16-12:06:46.938 51d8 Reusing old log C:\Users\Itzel Dominguez\Desktop\PROYECTO MIGA Y CREMA\.wwebjs_auth\session\Default\IndexedDB\https_web.whatsapp.com_0.indexeddb.leveldb/001812.log 
+2026/10/16-12:07:04.875 c04 Compacting 1@1 + 4@2 files
+2026/10/16-12:07:04.951 c04 Generated table #1839@1: 27401 keys, 2261819 bytes
+2026/10/16-12:07:05.026 c04 Generated table #1840@1: 21501 keys, 2248960 bytes
+2026/10/16-12:07:05.100 c04 Generated table #1841@1: 21074 keys, 2288437 bytes
+2026/10/16-12:07:05.124 c04 Generated table #1842@1: 10298 keys, 875729 bytes
+2026/10/16-12:07:05.125 c04 Compacted 1@1 + 4@2 files => 7674945 bytes
+2026/10/16-12:07:05.126 c04 compacted to: files[ 0 1 41 0 0 0 0 ]
+2026/10/16-12:07:05.127 c04 Delete type=2 #1797
+2026/10/16-12:07:05.127 c04 Delete type=2 #1798
+2026/10/16-12:07:05.127 c04 Delete type=2 #1799
+2026/10/16-12:07:05.127 c04 Delete type=2 #1800
+2026/10/16-12:07:05.127 c04 Delete type=2 #1817
+2026/10/16-12:07:05.613 c04 Compacting 1@1 + 12@2 files
+2026/10/16-12:07:05.644 c04 Generated table #1843@1: 2403 keys, 2144932 bytes
+2026/10/16-12:07:05.679 c04 Generated table #1844@1: 2877 keys, 2144434 bytes
+2026/10/16-12:07:05.714 c04 Generated table #1845@1: 2441 keys, 2142867 bytes
+2026/10/16-12:07:05.745 c04 Generated table #1846@1: 3000 keys, 2144820 bytes
+2026/10/16-12:07:05.777 c04 Generated table #1847@1: 2772 keys, 2145525 bytes
+2026/10/16-12:07:05.815 c04 Generated table #1848@1: 13150 keys, 2166079 bytes
+2026/10/16-12:07:05.887 c04 Generated table #1849@1: 41628 keys, 2244218 bytes
+2026/10/16-12:07:05.975 c04 Generated table #1850@1: 28719 keys, 2271110 bytes
+2026/10/16-12:07:06.045 c04 Generated table #1851@1: 26061 keys, 2273928 bytes
+2026/10/16-12:07:06.120 c04 Generated table #1852@1: 31929 keys, 2257310 bytes
+2026/10/16-12:07:06.124 c04 Generated table #1853@1: 720 keys, 48387 bytes
+2026/10/16-12:07:06.124 c04 Compacted 1@1 + 12@2 files => 21983610 bytes
+2026/10/16-12:07:06.125 c04 compacted to: files[ 0 0 40 0 0 0 0 ]
+2026/10/16-12:07:06.126 c04 Delete type=2 #1771
+2026/10/16-12:07:06.126 c04 Delete type=2 #1796
+2026/10/16-12:07:06.126 c04 Delete type=2 #1802
+2026/10/16-12:07:06.126 c04 Delete type=2 #1803
+2026/10/16-12:07:06.126 c04 Delete type=2 #1804
+2026/10/16-12:07:06.126 c04 Delete type=2 #1805
+2026/10/16-12:07:06.126 c04 Delete type=2 #1806
+2026/10/16-12:07:06.126 c04 Delete type=2 #1807
+2026/10/16-12:07:06.126 c04 Delete type=2 #1808
+2026/10/16-12:07:06.126 c04 Delete type=2 #1809
+2026/10/16-12:07:06.127 c04 Delete type=2 #1810
+2026/10/16-12:07:06.127 c04 Delete type=2 #1811
+2026/10/16-12:07:06.127 c04 Delete type=2 #1816

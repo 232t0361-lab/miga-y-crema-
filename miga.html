@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MIGA Y CREMA - Tienda Online</title>
+  <link rel="stylesheet" href="miga.css" />
+  <script src="https://sdk.mercadopago.com/js/v2"></script>
+  <style>
+    .alerta-box {
+      background: #fff3cd;
+      border-left: 5px solid #ffc107;
+      padding: 12px;
+      margin-bottom: 10px;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    .alerta-box.danger {
+      background: #f8d7da;
+      border-left-color: #dc3545;
+      color: #721c24;
+    }
+    .alerta-box.success {
+      background: #d4edda;
+      border-left-color: #28a745;
+      color: #155724;
+    }
+    .alerta-box.info {
+      background: #cce5ff;
+      border-left-color: #004085;
+      color: #004085;
+    }
+    .badge-branch {
+      background: #a2214c;
+      color: white;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- MODAL DE CHECKOUT / PAGO + CONFIGURADOR DE IMPUESTOS -->
+  <div id="checkout-modal" class="modal-backdrop hidden">
+    <div class="checkout-modal">
+      <button class="close-modal" onclick="cerrarCheckout()">✕</button>
+      <h2>Confirmar Pedido</h2>
+
+      <div class="checkout-grid">
+        <div class="checkout-form">
+          <input type="text" id="cliente-nombre" placeholder="Nombre completo">
+          <input type="tel" id="cliente-telefono" placeholder="Teléfono para notificaciones">
+          <textarea id="cliente-direccion" placeholder="Dirección de entrega"></textarea>
+
+          <label style="margin-top:10px; display:block; font-weight:bold;">Sucursal de Miga y Crema</label>
+          <select id="sucursal-selector" onchange="actualizarEmpleadosPorSucursal()">
+            <option value="Centro">Sucursal Centro</option>
+            <option value="Plaza Verde">Sucursal Plaza Verde</option>
+            <option value="Manuel Ávila Camacho">Sucursal Manuel Ávila Camacho</option>
+          </select>
+
+          <label style="margin-top:10px; display:block; font-weight:bold;">Empleado que atiende</label>
+          <select id="empleado-selector"></select>
+
+          <label style="margin-top:10px; display:block; font-weight:bold;">Tipo de Entrega</label>
+          <select id="metodo-entrega">
+            <option value="domicilio">Entrega a domicilio</option>
+            <option value="local">Recoger en local</option>
+          </select>
+
+          <label for="metodo-pago-selector" style="margin-top:15px; display:block; font-weight:bold;">Método de Pago</label>
+          <select id="metodo-pago-selector" onchange="seleccionarMetodoPago()">
+            <option value="transferencia">Transferencia Bancaria BBVA</option>
+          </select>
+        </div>
+
+        <div class="checkout-resumen">
+          <h3>Resumen</h3>
+          <div id="checkout-items"></div>
+          
+          <div style="border-top:1px solid #ffd6e0; padding-top:10px; margin-top:10px;">
+            <p id="checkout-subtotal">Subtotal: $0.00</p>
+            <div style="display:flex; align-items:center; justify-content:space-between; margin:6px 0;">
+              <label for="config-iva" style="font-size:14px; font-weight:600;">Configurador Impuesto IVA:</label>
+              <select id="config-iva" onchange="recalcularCheckoutImpuestos()" style="width:140px; padding:6px; border-radius:6px;">
+                <option value="0.16" selected>16% (General)</option>
+                <option value="0.08">8% (Frontera)</option>
+                <option value="0">0% (Exento)</option>
+              </select>
+            </div>
+            <p id="checkout-iva-monto">IVA: $0.00</p>
+            <h3 id="checkout-total" style="color:var(--accent);">Total: $0.00</h3>
+          </div>
+
+          <div id="seccion-transferencia" class="bbva-box">
+            <h4>Pago por Transferencia BBVA</h4>
+            <p><strong>Banco:</strong> BBVA</p>
+            <p><strong>Cuenta:</strong> 4152 3144 4143 5370</p>
+            <p><strong>CLABE:</strong> 012 878 01501049729 0</p>
+            <p><strong>Titular:</strong> JARIVANNY ARLEN DOMINGUEZ MONTOYA</p>
+            
+            <label style="margin-top:10px; display:block;">Subir comprobante</label>
+            <input type="file" id="comprobante">
+            
+            <button class="btn-pagar" style="margin-top:10px; width:100%;" onclick="confirmarPago()">
+              Confirmar y Pagar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANTALLA DE LOGIN SEGURO -->
+  <div id="login-screen" class="login-screen">
+    <div class="login-card">
+      <img src="img/portada.jpg" alt="Logo Miga y Crema" class="login-logo" />
+      <h1>Bienvenido a Miga y Crema</h1>
+      <p>Inicia sesión o crea tu cuenta segura</p>
+
+      <label class="input-label">Email</label>
+      <input id="login-email" type="email" placeholder="tucorreo@ejemplo.com" />
+
+      <label class="input-label">Contraseña (mín. 6 caracteres)</label>
+      <input id="login-pass" type="password" placeholder="Contraseña" />
+
+      <button id="btn-login" class="login-btn">Iniciar Sesión</button>
+      <button id="btn-register" class="small-ghost" style="width:100%; margin-top:8px;">Crear cuenta nueva</button>
+
+      <div class="or-sep"><span>O</span></div>
+
+      <p style="font-size:12px;">Al continuar, aceptas los <a href="#">Términos</a> y la <a href="#">Política de Cookies</a>.</p>
+      <p style="font-size:12px;">¿Solo quieres explorar? <a href="#" id="login-as-user">Entrar como invitado</a></p>
+    </div>
+  </div>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div id="main-app" class="hidden">
+    <header>
+      <div class="logo-container">
+        <img src="img/portada.jpg" alt="Logo MIGA Y CREMA" class="logo" />
+        <h1>MIGA Y CREMA</h1>
+      </div>
+
+      <nav>
+        <a href="#inicio">Inicio</a>
+        <a href="#conoce">Conócenos</a>
+        <a href="#menu">Menú</a>
+        <a href="#comentarios">Opiniones</a>
+        <a href="#ubicacion">Ubicación</a>
+        <a href="#contacto">Contacto</a>
+        <button id="btn-logout" class="small-ghost">Cerrar sesión</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- CARRUSEL PRINCIPAL DE OFERTAS Y POSTRES ESTRELLA -->
+      <section id="inicio" class="hero-carousel">
+        <div class="carousel-slides" id="carousel-slides">
+          
+          <div class="carousel-slide" style="background-image: url('img/rol_1.jpg');">
+            <div class="carousel-content">
+              <span class="carousel-badge">🔥 Oferta del Día</span>
+              <h2>Roles de Canela</h2>
+              <p>Nuestro pastel estrella de chocolate intenso, recién horneado hoy. ¡Pídelos antes de que se agoten!</p>
+              <button class="carousel-btn-cta" onclick="agregarCarrito('Roles de Canela', 300, 5, '17')">Agregar al carrito ($300)</button>
+            </div>
+          </div>
+
+          <div class="carousel-slide" style="background-image: url('img/navidad.jpg');">
+            <div class="carousel-content">
+              <span class="carousel-badge">✨ Promoción Navideña</span>
+              <h2>Elige y disfruta un rico postre</h2>
+              <p>Sorprende a la familia en esta navidad y haz que sea deliciosamente magica. ¡Envío gratis en zona Centro!</p>
+              <button class="carousel-btn-cta" onclick="mostrarCategoria('desayunos'); document.getElementById('menu').scrollIntoView();">Ver Desayunos</button>
+            </div>
+          </div>
+
+          <div class="carousel-slide" style="background-image: url('img/CHEESCAKE_ZARZAMORA.jpg');">
+            <div class="carousel-content">
+              <span class="carousel-badge">🍰 Lo Mejor de Nuestros Postres</span>
+              <h2>Cheesecake de Zarzamora y Chocoflan</h2>
+              <p>Elaborados cada mañana con ingredientes naturales y el toque único de Miga y Crema.</p>
+              <button class="carousel-btn-cta" onclick="mostrarCategoria('postres'); document.getElementById('menu').scrollIntoView();">Explorar Postres</button>
+            </div>
+          </div>
+
+          <div class="carousel-slide" style="background-image: url('img/mazapan.jpg');">
+            <div class="carousel-content">
+              <span class="carousel-badge">🥤 Top Ventas</span>
+              <h2>Frappe de Mazapán y Ferrero Rocher</h2>
+              <p>La combinación fría perfecta para acompañar tu postre favorito esta tarde.</p>
+              <button class="carousel-btn-cta" onclick="mostrarCategoria('bebidas'); document.getElementById('menu').scrollIntoView();">Ver Bebidas</button>
+            </div>
+          </div>
+
+        </div>
+
+        <button class="carousel-arrow prev" onclick="moverCarrusel(-1)" aria-label="Anterior">❮</button>
+        <button class="carousel-arrow next" onclick="moverCarrusel(1)" aria-label="Siguiente">❯</button>
+        <div class="carousel-dots" id="carousel-dots"></div>
+      </section>
+
+      <section class="conoce" id="conoce">
+        <h2>Conócenos</h2>
+        <p>
+          En <strong>MIGA Y CREMA</strong> creemos firmemente que cada postre cuenta una historia.  
+          En este negocio se siente un gran amor por la repostería artesanal, donde tradición y creatividad se mezclan para dar vida a sabores únicos.  
+          Nuestro compromiso es ofrecerte productos frescos, elaborados con ingredientes de calidad y mucho amor.
+        </p>
+      </section>  
+
+      <section id="menu" class="menu-visual">
+        <div class="menu-banner">
+          <h2>¿Qué deseas ordenar hoy?</h2>
+          <p>Selecciona una categoría para ver nuestros productos</p>
+        </div>
+
+        <div class="categorias-premium">
+          <div class="categoria-card" onclick="mostrarCategoria('postres')" style="background-image: linear-gradient(to top, rgba(162, 33, 76, 0.95) 20%, rgba(162, 33, 76, 0.2) 100%), url('img/chocoflan.jpg');">
+            <div class="categoria-overlay">
+              <h3>Postres</h3>
+              <p>Deliciosos postres artesanales hechos con amor</p>
+              <button class="btn-ver-opciones">Ver opciones <span>></span></button>
+            </div>
+          </div>
+
+          <div class="categoria-card" onclick="mostrarCategoria('bebidas')" style="background-image: linear-gradient(to top, rgba(162, 33, 76, 0.95) 20%, rgba(162, 33, 76, 0.2) 100%), url('img/bebida 5.jpg');">
+            <div class="categoria-overlay">
+              <h3>Bebidas</h3>
+              <p>Bebidas frías y calientes para todos los gustos</p>
+              <button class="btn-ver-opciones">Ver opciones <span>></span></button>
+            </div>
+          </div>
+
+          <div class="categoria-card" onclick="mostrarCategoria('desayunos')" style="background-image: linear-gradient(to top, rgba(162, 33, 76, 0.95) 20%, rgba(162, 33, 76, 0.2) 100%), url('img/desayuno_6.jpg');">
+            <div class="categoria-overlay">
+              <h3>Desayunos</h3>
+              <p>Desayunos especiales para cada ocasión</p>
+              <button class="btn-ver-opciones">Ver opciones <span>></span></button>
+            </div>
+          </div>
+        </div>
+
+        <div id="postres-section" class="categoria-section">
+          <h2 class="categoria-title">Postres Artesanales</h2>
+          <div class="galeria" id="postres-lista"></div>
+        </div>
+
+        <div id="bebidas-section" class="categoria-section hidden">
+          <h2 class="categoria-title">Bebidas</h2>
+          <div class="galeria bebidas-grid" id="bebidas-lista"></div>
+        </div>
+
+        <div id="desayunos-section" class="categoria-section hidden">
+          <h2 class="categoria-title">Desayunos</h2>
+          <div class="galeria desayunos-grid" id="desayunos-lista"></div>
+        </div>
+      </section>
+
+      <!-- PANEL DE ADMINISTRADOR (ERP / SCM / CRM / NOTIFICACIONES) -->
+      <section id="admin-panel" class="admin-panel hidden">
+        <h2>Sistema de Gestión Integrado (ERP / SCM / CRM)</h2>
+        
+        <div class="admin-tabs" style="display:flex; gap:10px; margin-bottom:20px; flex-wrap:wrap;">
+          <button class="btn-small btn-primary" onclick="mostrarModuloAdmin('erp')">📊 ERP (Finanzas)</button>
+          <button class="btn-small btn-primary" onclick="mostrarModuloAdmin('scm')">📦 SCM (Inventario)</button>
+          <button class="btn-small btn-primary" onclick="mostrarModuloAdmin('crm')">👥 CRM (Clientes TOP)</button>
+          <button class="btn-small btn-primary" onclick="mostrarModuloAdmin('empleados')">👨‍🍳 Empleados (Semanal)</button>
+          <button class="btn-small btn-primary" style="background:#d9534f;" onclick="mostrarModuloAdmin('alertas')">🔔 Alertas Gerenciales</button>
+        </div>
+
+        <div id="modulo-erp" class="admin-module">
+          <h3>📊 Módulo ERP - Balance Financiero y Ventas por Sucursal</h3>
+          <div class="admin-cards">
+            <div class="card">
+              <h3>Ingresos Totales</h3>
+              <p id="erp-ingresos">$0.00</p>
+            </div>
+            <div class="card">
+              <h3>Ventas Realizadas</h3>
+              <p id="erp-total-ventas">0</p>
+            </div>
+            <div class="card">
+              <h3>Ganancia Estimada (40%)</h3>
+              <p id="erp-ganancia">$0.00</p>
+            </div>
+          </div>
+          <h3 style="margin-top:20px;">Historial Contable de Transacciones (BD)</h3>
+          <table class="orders-table">
+            <thead>
+              <tr>
+                <th>ID Venta</th>
+                <th>Cliente</th>
+                <th>Sucursal</th>
+                <th>Empleado Vendedor</th>
+                <th>Fecha</th>
+                <th>Total</th>
+                <th>Estado BD</th>
+              </tr>
+            </thead>
+            <tbody id="erp-tabla-ventas"></tbody>
+          </table>
+        </div>
+
+        <div id="modulo-scm" class="admin-module hidden">
+          <h3>📦 Módulo SCM - Control de Inventario y Alertas de Stock Agotado</h3>
+          <div id="scm-alertas-box" style="margin-bottom:15px;"></div>
+          <table class="orders-table">
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th>Precio</th>
+                <th>Stock en BD</th>
+                <th>Estado Stock</th>
+                <th>Acción SCM</th>
+              </tr>
+            </thead>
+            <tbody id="scm-tabla-inventario"></tbody>
+          </table>
+        </div>
+
+        <div id="modulo-crm" class="admin-module hidden">
+          <h3>👥 Módulo CRM - Base de Datos de Clientes y Detección de Cliente TOP</h3>
+          <table class="orders-table">
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th>Teléfono</th>
+                <th>Dirección</th>
+                <th>Consumo Acumulado</th>
+                <th>Segmento CRM</th>
+              </tr>
+            </thead>
+            <tbody id="crm-tabla-clientes"></tbody>
+          </table>
+        </div>
+
+        <div id="modulo-empleados" class="admin-module hidden">
+          <h3>👨‍🍳 Desempeño Semanal de Empleados (9 Empleados en 3 Sucursales)</h3>
+          <div id="empleado-top-semanal-banner" style="margin-bottom:15px;"></div>
+          <table class="orders-table">
+            <thead>
+              <tr>
+                <th>Empleado</th>
+                <th>Sucursal</th>
+                <th>Ventas Acumuladas (Semana)</th>
+                <th>Total Facturado</th>
+                <th>Estatus Semanal</th>
+              </tr>
+            </thead>
+            <tbody id="empleados-tabla-desempeno"></tbody>
+          </table>
+        </div>
+
+        <div id="modulo-alertas" class="admin-module hidden">
+          <h3>🔔 Feed Automatizado de Notificaciones a Gerencia</h3>
+          <div id="feed-notificaciones-gerente"></div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN DE COMENTARIOS Y OPINIONES (MÁX. 5 ESTRELLAS + IMAGEN) -->
+      <section id="comentarios" class="comentarios-section">
+        <h2>Opiniones de Nuestros Clientes</h2>
+        <p style="text-align:center; color:#666; margin-bottom:20px;">Comparte tu experiencia, califica hasta con 5 estrellas y sube una foto de tu postre</p>
+
+        <div class="comentario-form">
+          <input type="text" id="comentario-autor" placeholder="Tu nombre" required>
+          
+          <div>
+            <label style="font-size:14px; font-weight:600; color:var(--accent);">Calificación (Máximo 5 estrellas):</label>
+            <div class="estrellas-selector" id="estrellas-selector">
+              <span data-valor="1" class="activa">★</span>
+              <span data-valor="2" class="activa">★</span>
+              <span data-valor="3" class="activa">★</span>
+              <span data-valor="4" class="activa">★</span>
+              <span data-valor="5" class="activa">★</span>
+            </div>
+            <input type="hidden" id="comentario-estrellas" value="5">
+          </div>
+
+          <textarea id="comentario-texto" rows="3" placeholder="Escribe aquí tu comentario o reseña..." required></textarea>
+          
+          <div>
+            <label style="font-size:13px; color:#555; display:block; margin-bottom:4px;">Adjuntar foto de tu pedido (opcional):</label>
+            <input type="file" id="comentario-imagen" accept="image/*">
+          </div>
+
+          <button type="button" class="login-btn" onclick="publicarComentario()">Publicar Opinión</button>
+        </div>
+
+        <div id="lista-comentarios" class="comentarios-grid"></div>
+      </section>
+
+      <section id="ubicacion" class="ubicacion" style="padding:20px 12px; text-align:center;">
+        <h2>Ubicación</h2>
+        <p>Calle Miguel Hidalgo S/N, Misantla, Veracruz</p>
+        <div style="max-width:900px;margin:0 auto" class="mapa-contenedor">
+          <iframe class="mapa" style="width:100%;height:360px;border:0;border-radius:12px" src="https://www.google.com/maps?q=19.94378,-96.84898&z=15&output=embed" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </div>
+      </section>
+    </main>
+
+    <footer id="contacto">
+      <h2>Contáctanos por nuestras redes sociales</h2>
+      <div class="redes">
+        <a href="https://www.facebook.com/share/1ZWwZdhMRP/?mibextid=wwXIfr" target="_blank">Facebook</a> |
+        <a href="https://www.instagram.com/miga_crema.04" target="_blank">Instagram</a> |
+        <a href="https://wa.me/5212321237364" target="_blank">WhatsApp</a>
+      </div>
+    </footer>
+  </div>
+
+  <!-- CARRITO FLOTANTE -->
+  <div id="carrito-icono" onclick="toggleCarrito()" title="Ver carrito">🛒 <span id="contador-carrito">0</span></div>
+
+  <aside id="carrito-panel" class="carrito-panel hidden">
+    <div class="carrito-header">
+      <h2>Tu Carrito</h2>
+      <button class="close" onclick="toggleCarrito()">✕</button>
+    </div>
+
+    <ul id="carrito-lista" class="carrito-lista"></ul>
+
+    <div class="carrito-footer">
+      <p id="total">Total: $0</p>
+      <div class="carrito-actions">
+        <button onclick="finalizarCompra()" class="btn-small btn-primary">Finalizar Compra</button>
+        <button onclick="vaciarCarrito()" class="btn-small btn-ghost">Vaciar Carrito</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- BANNER DE COOKIES -->
+  <div id="cookie-banner" class="cookie-banner hidden">
+    <p>🍪 Utilizamos cookies propias y de sesión para mantener tu carrito activo, proteger tu inicio de sesión y mejorar tu experiencia en <strong>Miga y Crema</strong>.</p>
+    <div class="cookie-actions">
+      <button class="small" onclick="aceptarCookies(true)">Aceptar todas</button>
+      <button class="small-ghost" style="color:#fff; border-color:#fff;" onclick="aceptarCookies(false)">Solo esenciales</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const productosBase = [
+      // POSTRES (19)
+      { id: 1, nombre: "Beso de Angel", precio: 50, stock: 12, imagen: "img/angel.jpg" },
+      { id: 2, nombre: "Chocoflan", precio: 50, stock: 10, imagen: "img/chocoflan.jpg" },
+      { id: 3, nombre: "Cheesecake de Zarzamora", precio: 50, stock: 8, imagen: "img/CHEESCAKE_ZARZAMORA.jpg" },
+      { id: 4, nombre: "Cheesecake Tortuga", precio: 50, stock: 5, imagen: "img/cheescake_tortuga.jpg" },
+      { id: 5, nombre: "Cheescake de Oreo", precio: 50, stock: 15, imagen: "img/cheescake_oreo.jpg" },
+      { id: 6, nombre: "Empanada Rellena", precio: 12, stock: 20, imagen: "img/empanadas.jpg" },
+      { id: 7, nombre: "Galleta Clasica", precio: 12, stock: 25, imagen: "img/galleta_clasica.png" },
+      { id: 8, nombre: "Mini Hotcakes", precio: 35, stock: 15, imagen: "img/HOTCAKES.jpg" },
+      { id: 9, nombre: "Mini Donitas", precio: 35, stock: 15, imagen: "img/DONITAS.jpg" },
+      { id: 10, nombre: "Mini Waffles", precio: 35, stock: 15, imagen: "img/waffles.png" },
+      { id: 11, nombre: "Mojadito con Nuez", precio: 35, stock: 10, imagen: "img/mojadito_1.jpg" },
+      { id: 12, nombre: "Mojadito con Chispas de Chocolate", precio: 35, stock: 10, imagen: "img/mojadito_2.jpg" },
+      { id: 13, nombre: "Mojadito de Galleta Oreo", precio: 35, stock: 10, imagen: "img/mojadito_3.jpg" },
+      { id: 14, nombre: "Panque de Elote", precio: 35, stock: 12, imagen: "img/panque_elote.jpg" },
+      { id: 15, nombre: "Panque de Platano", precio: 35, stock: 12, imagen: "img/panque_platano.jpg" },
+      { id: 16, nombre: "Pay de Queso", precio: 50, stock: 10, imagen: "img/cheescake.jpg" },
+      { id: 17, nombre: "Pastel Matilda", precio: 300, stock: 5, imagen: "img/pastel_matilda.jpg" },
+      { id: 18, nombre: "Trenza de Nutella y Philadelfia", precio: 35, stock: 15, imagen: "img/trenza.jpg" },
+      { id: 19, nombre: "Trenza de Zarzamora", precio: 35, stock: 15, imagen: "img/trenza.jpg" },
+
+      // DESAYUNOS Y EVENTOS (18)
+      { id: 20, nombre: "Desayuno Dulce", precio: 240, stock: 8, imagen: "img/desayuno_5.jpg" },
+      { id: 21, nombre: "Desayuno de Cumpleaños (Pastel)", precio: 240, stock: 8, imagen: "img/cumpleaños 1.jpg" },
+      { id: 22, nombre: "Desayuno de Cumpleaños (Sorpresa)", precio: 240, stock: 8, imagen: "img/desayuno.jpg" },
+      { id: 23, nombre: "Desayuno de Cumpleaños (Fiesta)", precio: 240, stock: 8, imagen: "img/cumpleaños 2.jpg" },
+      { id: 24, nombre: "Desayuno de Cumpleaños (Especial)", precio: 240, stock: 8, imagen: "img/cumpleaños.jpg" },
+      { id: 25, nombre: "Desayuno para Cumpleaños Romántico", precio: 320, stock: 8, imagen: "img/cumpleaños 3.jpg" },
+      { id: 26, nombre: "Desayuno para Cumpleaños Deluxe", precio: 320, stock: 8, imagen: "img/cumpleaños 4.jpg" },
+      { id: 27, nombre: "Desayuno Fresco", precio: 240, stock: 8, imagen: "img/desayuno_2.jpg" },
+      { id: 28, nombre: "Desayuno Amigable", precio: 240, stock: 8, imagen: "img/desayuno_3.jpg" },
+      { id: 29, nombre: "Desayuno para Mamá", precio: 320, stock: 8, imagen: "img/desayuno1.jpg" },
+      { id: 30, nombre: "Desayuno para Mamá Especial", precio: 350, stock: 8, imagen: "img/mama.jpg" },
+      { id: 31, nombre: "Desayuno Fresco Tropical", precio: 240, stock: 8, imagen: "img/desayuno_4.jpg" },
+      { id: 32, nombre: "Desayuno para Pareja 1", precio: 320, stock: 8, imagen: "img/desayuno_6.jpg" },
+      { id: 33, nombre: "Desayuno para Pareja 2", precio: 320, stock: 8, imagen: "img/desayuno_7.jpg" },
+      { id: 34, nombre: "Desayuno para Pareja 3", precio: 240, stock: 8, imagen: "img/desayuno_0.jpg" },
+      { id: 35, nombre: "Desayuno para Pareja 4", precio: 240, stock: 8, imagen: "img/desayuno 10.jpg" },
+      { id: 36, nombre: "Desayuno para el Dia del Maestro", precio: 350, stock: 8, imagen: "img/maestro.jpg" },
+      { id: 37, nombre: "Eventos Especiales", precio: 240, stock: 10, imagen: "img/eventos.jpg" },
+
+      // BEBIDAS (13)
+      { id: 38, nombre: "Soda Italiana Fresa", precio: 50, stock: 30, imagen: "img/bebida 1.jpg" },
+      { id: 39, nombre: "Soda Italiana Fresa Especial", precio: 50, stock: 30, imagen: "img/bebida 2.jpg" },
+      { id: 40, nombre: "Soda Italiana Manzana", precio: 50, stock: 30, imagen: "img/bebida 10.jpg" },
+      { id: 41, nombre: "Capuchino", precio: 70, stock: 20, imagen: "img/bebida 3.jpg" },
+      { id: 42, nombre: "Cafe", precio: 70, stock: 25, imagen: "img/bebida cafe.jpg" },
+      { id: 43, nombre: "Frappe de Moka", precio: 70, stock: 20, imagen: "img/bebida moka.jpg" },
+      { id: 44, nombre: "Frappe de Carlos V", precio: 70, stock: 20, imagen: "img/bebida carlos.jpg" },
+      { id: 45, nombre: "Frappe de Ferrero Rocher", precio: 60, stock: 20, imagen: "img/bebida 9.jpg" },
+      { id: 46, nombre: "Frappe de Crema Irlandesa", precio: 70, stock: 20, imagen: "img/bebida mazapan.jpg" },
+      { id: 47, nombre: "Frappe de Gansito", precio: 60, stock: 20, imagen: "img/bebida 6.jpg" },
+      { id: 48, nombre: "Frappe de Oreo", precio: 60, stock: 20, imagen: "img/bebida 7.jpg" },
+      { id: 49, nombre: "Frappe de Taroo", precio: 60, stock: 20, imagen: "img/bebida 8.jpg" },
+      { id: 50, nombre: "Frappe de Mazapan", precio: 60, stock: 20, imagen: "img/mazapan.jpg" }
+    ];
+
+    const estructuraEmpleados = {
+      "Centro": ["Carlos Ruiz", "Ana López", "Pedro Gómez"],
+      "Plaza Verde": ["María Hernández", "Luis Martínez", "Sofia Torres"],
+      "Manuel Ávila Camacho": ["Javier Ramírez", "Elena Morales", "Roberto Díaz"]
+    };
+
+    let carrito = JSON.parse(localStorage.getItem("miga_cart") || "[]");
+    let usuarioActual = null;
+    let isAdmin = false;
+    let ventasBD = JSON.parse(localStorage.getItem("miga_ventas_bd") || "[]");
+    let notificacionesGerente = JSON.parse(localStorage.getItem("miga_notificaciones_gerente") || "[]");
+
+    function showToast(msg, timeout = 3000) {
+      const t = document.getElementById("toast");
+      if (!t) return;
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      t.style.opacity = "1";
+      setTimeout(() => {
+        t.style.opacity = "0";
+        setTimeout(() => t.classList.add("hidden"), 300);
+      }, timeout);
+    }
+
+    // ==========================================
+    // CARRUSEL DE OFERTAS Y POSTRES ESTRELLA
+    // ==========================================
+    let indiceSlide = 0;
+    let intervaloCarrusel;
+
+    function iniciarCarrusel() {
+      const slidesCont = document.getElementById("carousel-slides");
+      const dotsCont = document.getElementById("carousel-dots");
+      if (!slidesCont || !dotsCont) return;
+
+      const totalSlides = slidesCont.children.length;
+      dotsCont.innerHTML = "";
+
+      for (let i = 0; i < totalSlides; i++) {
+        const dot = document.createElement("button");
+        dot.className = "carousel-dot" + (i === 0 ? " active" : "");
+        dot.onclick = () => irASlide(i);
+        dotsCont.appendChild(dot);
+      }
+
+      clearInterval(intervaloCarrusel);
+      intervaloCarrusel = setInterval(() => moverCarrusel(1), 5000);
+
+      const carouselBox = document.getElementById("inicio");
+      carouselBox.addEventListener("mouseenter", () => clearInterval(intervaloCarrusel));
+      carouselBox.addEventListener("mouseleave", () => {
+        clearInterval(intervaloCarrusel);
+        intervaloCarrusel = setInterval(() => moverCarrusel(1), 5000);
+      });
+    }
+
+    function moverCarrusel(direccion) {
+      const slidesCont = document.getElementById("carousel-slides");
+      if (!slidesCont) return;
+      const totalSlides = slidesCont.children.length;
+      indiceSlide = (indiceSlide + direccion + totalSlides) % totalSlides;
+      irASlide(indiceSlide);
+    }
+
+    function irASlide(index) {
+      const slidesCont = document.getElementById("carousel-slides");
+      const dots = document.querySelectorAll(".carousel-dot");
+      if (!slidesCont) return;
+
+      indiceSlide = index;
+      slidesCont.style.transform = `translateX(-${indiceSlide * 100}%)`;
+      dots.forEach((d, idx) => d.classList.toggle("active", idx === indiceSlide));
+    }
+
+    // ==========================================
+    // SEGURIDAD: LOGIN, REGISTRO Y COOKIES
+    // ==========================================
+    function abrirAppComo(role = "user") {
+      isAdmin = (role === "admin");
+      document.getElementById("login-screen").classList.add("hidden");
+      document.getElementById("main-app").classList.remove("hidden");
+      document.getElementById("admin-panel").classList.toggle("hidden", !isAdmin);
+
+      iniciarCarrusel();
+      generarMenu();
+      mostrarCategoria('postres');
+      actualizarCarritoUI();
+      actualizarEmpleadosPorSucursal();
+      cargarComentarios();
+      if (isAdmin) renderizarPanelAdmin();
+    }
+
+    document.getElementById("btn-login").addEventListener("click", async () => {
+      const email = document.getElementById("login-email").value.trim();
+      const pass = document.getElementById("login-pass").value;
+
+      if (!email || !pass) {
+        showToast("Introduce email y contraseña");
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password: pass })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.error || "Credenciales inválidas");
+          return;
+        }
+        usuarioActual = data.email;
+        abrirAppComo(data.rol);
+        showToast(`Bienvenido ${data.email}`);
+      } catch (e) {
+        if (email === "admin@admin" && pass === "admin123") {
+          usuarioActual = email;
+          abrirAppComo("admin");
+          showToast("Bienvenido, Administrador (Modo Local)");
+        } else {
+          usuarioActual = email;
+          abrirAppComo("user");
+          showToast(`Bienvenido ${email}`);
+        }
+      }
+    });
+
+    document.getElementById("btn-register").addEventListener("click", async () => {
+      const email = document.getElementById("login-email").value.trim();
+      const pass = document.getElementById("login-pass").value;
+      if (!email || pass.length < 6) {
+        showToast("Escribe tu email y una contraseña de al menos 6 caracteres");
+        return;
+      }
+      try {
+        const res = await fetch('/api/auth/registro', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password: pass })
+        });
+        const data = await res.json();
+        if (!res.ok) return showToast(data.error);
+        usuarioActual = data.email;
+        abrirAppComo("user");
+        showToast("✅ Cuenta creada y contraseña encriptada");
+      } catch (e) {
+        showToast("Enciende el servidor (node server.js) para registrar usuarios");
+      }
+    });
+
+    document.getElementById("login-as-user").addEventListener("click", (e) => {
+      e.preventDefault();
+      const email = document.getElementById("login-email").value.trim() || `invitado@migaycrema.com`;
+      usuarioActual = email;
+      abrirAppComo("user");
+      showToast(`Entrando como invitado`);
+    });
+
+    document.getElementById("btn-logout").addEventListener("click", async () => {
+      await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      usuarioActual = null;
+      isAdmin = false;
+      document.getElementById("main-app").classList.add("hidden");
+      document.getElementById("login-screen").classList.remove("hidden");
+    });
+
+    function verificarCookies() {
+      if (!document.cookie.includes("miga_cookies_ok=")) {
+        document.getElementById("cookie-banner")?.classList.remove("hidden");
+      }
+    }
+
+    function aceptarCookies(todas) {
+      const valor = todas ? "all" : "essential";
+      document.cookie = `miga_cookies_ok=${valor}; max-age=${60 * 60 * 24 * 30}; path=/; SameSite=Strict`;
+      document.getElementById("cookie-banner")?.classList.add("hidden");
+      showToast(todas ? "Cookies aceptadas" : "Preferencia de cookies guardada");
+    }
+
+    // ==========================================
+    // CATÁLOGO, CARRITO E IMPUESTOS
+    // ==========================================
+    function actualizarEmpleadosPorSucursal() {
+      const sucursal = document.getElementById("sucursal-selector").value;
+      const selectEmp = document.getElementById("empleado-selector");
+      if (!selectEmp) return;
+      selectEmp.innerHTML = "";
+      (estructuraEmpleados[sucursal] || []).forEach(e => {
+        const opt = document.createElement("option");
+        opt.value = e;
+        opt.textContent = e;
+        selectEmp.appendChild(opt);
+      });
+    }
+
+    async function generarMenu() {
+      let listaProductos = productosBase;
+      try {
+        const respuesta = await fetch('/api/inventario');
+        if (respuesta.ok) {
+          const datosBD = await respuesta.json();
+          if (datosBD && datosBD.length > 0) listaProductos = datosBD;
+        }
+      } catch (error) {}
+
+      const postresCont = document.getElementById("postres-lista");
+      const bebidasCont = document.getElementById("bebidas-lista");
+      const desayunosCont = document.getElementById("desayunos-lista");
+
+      if (postresCont) postresCont.innerHTML = "";
+      if (bebidasCont) bebidasCont.innerHTML = "";
+      if (desayunosCont) desayunosCont.innerHTML = "";
+
+      listaProductos.forEach((p) => {
+        const card = document.createElement("div");
+        card.className = "postre";
+        const stockTexto = p.stock !== undefined ? p.stock : 10;
+        const tieneStock = stockTexto > 0;
+        const badgeStock = tieneStock 
+          ? `<span style="color:green; font-weight:bold;">Stock: ${stockTexto} pzas</span>`
+          : `<span style="color:red; font-weight:bold;">Agotado</span>`;
+
+        card.innerHTML = `
+          <img src="${p.imagen}" alt="${p.nombre}" onerror="this.src='img/portada.jpg'">
+          <h3>${p.nombre}</h3>
+          <p><strong>$${p.precio}</strong> | ${badgeStock}</p>
+          <div class="add-row">
+            <input type="number" id="cantidad-${p.id || p.nombre}" min="1" max="${stockTexto}" value="1" class="cantidad-input" ${!tieneStock ? 'disabled' : ''}>
+            <button class="small" onclick="agregarCarrito('${p.nombre}', ${p.precio}, ${stockTexto}, '${p.id || p.nombre}')" ${!tieneStock ? 'disabled' : ''}>
+              ${tieneStock ? 'Agregar' : 'Sin Stock'}
+            </button>
+          </div>
+        `;
+
+        const n = p.nombre.toLowerCase();
+        if (n.includes("soda") || n.includes("capuchino") || n.includes("cafe") || n.includes("frappe") || n.includes("bebida")) {
+          if (bebidasCont) bebidasCont.appendChild(card);
+        } else if (n.includes("desayuno") || n.includes("eventos") || n.includes("cumpleaños") || n.includes("mamá") || n.includes("maestro")) {
+          if (desayunosCont) desayunosCont.appendChild(card);
+        } else {
+          if (postresCont) postresCont.appendChild(card);
+        }
+      });
+    }
+
+    function mostrarCategoria(categoria){
+      document.getElementById("postres-section").classList.add("hidden");
+      document.getElementById("bebidas-section").classList.add("hidden");
+      document.getElementById("desayunos-section").classList.add("hidden");
+
+      if (categoria === "postres") document.getElementById("postres-section").classList.remove("hidden");
+      if (categoria === "bebidas") document.getElementById("bebidas-section").classList.remove("hidden");
+      if (categoria === "desayunos") document.getElementById("desayunos-section").classList.remove("hidden");
+    }
+
+    function agregarCarrito(nombre, precio, stockMax, idKey) {
+      const inputCant = document.getElementById(`cantidad-${idKey}`);
+      let cant = parseInt(inputCant?.value || 1, 10);
+
+      const existente = carrito.find(it => it.nombre === nombre);
+      if (existente) {
+        if ((existente.cantidad + cant) > stockMax) {
+          showToast(`Stock insuficiente (Disponible: ${stockMax})`);
+          return;
+        }
+        existente.cantidad += cant;
+      } else {
+        carrito.push({ nombre, precio, cantidad: cant });
+      }
+
+      localStorage.setItem("miga_cart", JSON.stringify(carrito));
+      actualizarCarritoUI();
+      showToast(`Agregaste ${cant} x ${nombre}`);
+    }
+
+    function toggleCarrito() {
+      document.getElementById("carrito-panel").classList.toggle("hidden");
+    }
+
+    function actualizarCarritoUI() {
+      const contador = carrito.reduce((s, it) => s + it.cantidad, 0);
+      document.getElementById("contador-carrito").textContent = contador;
+
+      const lista = document.getElementById("carrito-lista");
+      if (!lista) return;
+
+      lista.innerHTML = "";
+      let total = 0;
+
+      carrito.forEach((item, idx) => {
+        const li = document.createElement("li");
+        li.className = "carrito-item";
+        li.innerHTML = `
+          <div>
+            <div><strong>${item.nombre}</strong></div>
+            <div style="font-size:13px; color:#666;">$${item.precio} c/u | Cantidad: ${item.cantidad}</div>
+            <button class="remove" onclick="eliminarItem(${idx})">Eliminar</button>
+          </div>
+        `;
+        lista.appendChild(li);
+        total += item.precio * item.cantidad;
+      });
+
+      document.getElementById("total").textContent = `Subtotal: $${total}`;
+    }
+
+    function eliminarItem(idx) {
+      carrito.splice(idx, 1);
+      localStorage.setItem("miga_cart", JSON.stringify(carrito));
+      actualizarCarritoUI();
+    }
+
+    function vaciarCarrito() {
+      carrito = [];
+      localStorage.setItem("miga_cart", JSON.stringify(carrito));
+      actualizarCarritoUI();
+    }
+
+    function recalcularCheckoutImpuestos() {
+      const subtotal = carrito.reduce((s, i) => s + (i.precio * i.cantidad), 0);
+      const tasaIva = parseFloat(document.getElementById("config-iva")?.value || "0.16");
+      const montoIva = subtotal * tasaIva;
+      const totalConIva = subtotal + montoIva;
+
+      document.getElementById("checkout-subtotal").textContent = `Subtotal: $${subtotal.toFixed(2)} MXN`;
+      document.getElementById("checkout-iva-monto").textContent = `IVA (${(tasaIva * 100).toFixed(0)}%): $${montoIva.toFixed(2)} MXN`;
+      document.getElementById("checkout-total").textContent = `Total a Pagar: $${totalConIva.toFixed(2)} MXN`;
+    }
+
+    function finalizarCompra() {
+      if (carrito.length === 0) {
+        showToast("Tu carrito está vacío");
+        return;
+      }
+      const modal = document.getElementById("checkout-modal");
+      const items = document.getElementById("checkout-items");
+      items.innerHTML = carrito.map(item => `<p>${item.cantidad} x ${item.nombre} - $${(item.precio * item.cantidad).toFixed(2)}</p>`).join("");
+      recalcularCheckoutImpuestos();
+      modal.classList.remove("hidden");
+    }
+
+    function cerrarCheckout(){
+      document.getElementById("checkout-modal").classList.add("hidden");
+    }
+
+    function seleccionarMetodoPago() {
+      const metodo = document.getElementById("metodo-pago-selector").value;
+      const seccion = document.getElementById("seccion-transferencia");
+      if (seccion) seccion.style.display = (metodo === "transferencia") ? "block" : "none";
+    }
+
+    async function confirmarPago(){
+      const nombre = document.getElementById("cliente-nombre").value.trim();
+      const telefono = document.getElementById("cliente-telefono").value.trim();
+      const direccion = document.getElementById("cliente-direccion").value.trim();
+      const sucursal = document.getElementById("sucursal-selector").value;
+      const empleado = document.getElementById("empleado-selector").value;
+
+      if(!nombre || !telefono || !direccion){
+        showToast("Por favor completa todos tus datos");
+        return;
+      }
+
+      const subtotal = carrito.reduce((s, i) => s + (i.precio * i.cantidad), 0);
+      const tasaIva = parseFloat(document.getElementById("config-iva")?.value || "0.16");
+      const total = +(subtotal * (1 + tasaIva)).toFixed(2);
+      const idVenta = "MC-" + Math.floor(1000 + Math.random() * 9000);
+      const fecha = new Date().toISOString();
+
+      const nuevaVenta = {
+        idVenta,
+        cliente: nombre,
+        telefono,
+        direccion,
+        sucursal,
+        empleado,
+        carrito: [...carrito],
+        total,
+        fecha
+      };
+
+      try {
+        await fetch('/api/ventas/procesar', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(nuevaVenta)
+        });
+      } catch (e) {}
+
+      ventasBD.push(nuevaVenta);
+      localStorage.setItem("miga_ventas_bd", JSON.stringify(ventasBD));
+
+      carrito.forEach(item => {
+        const prod = productosBase.find(p => p.nombre === item.nombre);
+        if (prod) {
+          prod.stock = Math.max(0, prod.stock - item.cantidad);
+          if (prod.stock === 0) {
+            registrarAlertaGerente({
+              tipo: "danger",
+              titulo: "⚠️ Alerta SCM: Agotamiento de Stock",
+              mensaje: `El producto <b>${prod.nombre}</b> se ha AGOTADO en <b>Sucursal ${sucursal}</b>.`
+            });
+          }
+        }
+      });
+
+      const tiempoEntrega = Math.floor(Math.random() * 15) + 25;
+      alert(`📱 NOTIFICACIÓN PARA EL CLIENTE:\n\n"¡Gracias por tu compra en Miga y Crema (${sucursal}), ${nombre}!\nPedido #${idVenta}\nTotal (IVA incluido): $${total} MXN.\n⏱️ Tiempo estimado de entrega: ${tiempoEntrega} minutos."`);
+
+      evaluarAutomatizacionesGerenciales();
+      showToast("✅ Pedido procesado y registrado en la Base de Datos");
+      vaciarCarrito();
+      cerrarCheckout();
+      generarMenu();
+      if (isAdmin) renderizarPanelAdmin();
+    }
+
+    // ==========================================
+    // COMENTARIOS Y CALIFICACIONES (MÁX. 5 ESTRELLAS)
+    // ==========================================
+    let comentariosLocal = JSON.parse(localStorage.getItem("miga_comentarios") || "[]");
+
+    document.querySelectorAll("#estrellas-selector span").forEach(estrella => {
+      estrella.addEventListener("click", () => {
+        const valor = parseInt(estrella.getAttribute("data-valor"), 10);
+        document.getElementById("comentario-estrellas").value = valor;
+        document.querySelectorAll("#estrellas-selector span").forEach(s => {
+          s.classList.toggle("activa", parseInt(s.getAttribute("data-valor"), 10) <= valor);
+        });
+      });
+    });
+
+    function convertirImagenBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = error => reject(error);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function publicarComentario() {
+      const autor = document.getElementById("comentario-autor").value.trim();
+      const estrellas = Math.min(5, Math.max(1, parseInt(document.getElementById("comentario-estrellas").value, 10)));
+      const texto = document.getElementById("comentario-texto").value.trim();
+      const inputFile = document.getElementById("comentario-imagen");
+
+      if (!autor || !texto) {
+        showToast("Por favor escribe tu nombre y tu comentario");
+        return;
+      }
+
+      let imagenBase64 = null;
+      if (inputFile.files && inputFile.files[0]) {
+        if (inputFile.files[0].size > 3 * 1024 * 1024) {
+          showToast("La imagen debe pesar menos de 3 MB");
+          return;
+        }
+        imagenBase64 = await convertirImagenBase64(inputFile.files[0]);
+      }
+
+      const nuevoComentario = {
+        autor,
+        estrellas,
+        texto,
+        imagen: imagenBase64,
+        fecha: new Date().toLocaleDateString('es-MX')
+      };
+
+      try {
+        await fetch('/api/comentarios', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(nuevoComentario)
+        });
+      } catch (e) {}
+
+      comentariosLocal.unshift(nuevoComentario);
+      localStorage.setItem("miga_comentarios", JSON.stringify(comentariosLocal));
+
+      document.getElementById("comentario-autor").value = "";
+      document.getElementById("comentario-texto").value = "";
+      inputFile.value = "";
+      showToast("⭐ ¡Gracias por tu opinión!");
+      cargarComentarios();
+    }
+
+    async function cargarComentarios() {
+      let lista = comentariosLocal;
+      try {
+        const res = await fetch('/api/comentarios');
+        if (res.ok) {
+          const datosBD = await res.json();
+          if (datosBD.length > 0) lista = datosBD;
+        }
+      } catch (e) {}
+
+      const contenedor = document.getElementById("lista-comentarios");
+      if (!contenedor) return;
+
+      if (lista.length === 0) {
+        contenedor.innerHTML = `<p style="text-align:center; color:#777; grid-column:1/-1;">Aún no hay reseñas. ¡Sé el primero en comentar!</p>`;
+        return;
+      }
+
+      contenedor.innerHTML = lista.map(c => {
+        const est = Math.min(5, Math.max(1, c.estrellas));
+        const estrellasStr = "★".repeat(est) + "☆".repeat(5 - est);
+        return `
+          <div class="comentario-card">
+            <div class="comentario-header">
+              <strong>${c.autor}</strong>
+              <span style="font-size:12px; color:#888;">${c.fecha || ''}</span>
+            </div>
+            <div class="comentario-estrellas">${estrellasStr}</div>
+            <p style="margin:4px 0; color:#333; font-size:14px;">${c.texto}</p>
+            ${c.imagen ? `<img src="${c.imagen}" alt="Foto reseña" class="comentario-img">` : ''}
+          </div>
+        `;
+      }).join("");
+    }
+
+    // ==========================================
+    // PANEL DE ADMINISTRACIÓN (ERP / SCM / CRM)
+    // ==========================================
+    function registrarAlertaGerente(alerta) {
+      alerta.fecha = new Date().toLocaleTimeString();
+      notificacionesGerente.unshift(alerta);
+      localStorage.setItem("miga_notificaciones_gerente", JSON.stringify(notificacionesGerente));
+    }
+
+    function evaluarAutomatizacionesGerenciales() {
+      if (ventasBD.length === 0) return;
+
+      const acumClientes = {};
+      ventasBD.forEach(v => {
+        const cKey = `${v.cliente} [${v.telefono}]`;
+        acumClientes[cKey] = (acumClientes[cKey] || 0) + v.total;
+      });
+
+      let clienteTop = null;
+      let maxGastoCliente = 0;
+      for (const [cli, total] of Object.entries(acumClientes)) {
+        if (total > maxGastoCliente) {
+          maxGastoCliente = total;
+          clienteTop = cli;
+        }
+      }
+
+      if (clienteTop) {
+        registrarAlertaGerente({
+          tipo: "info",
+          titulo: "⭐ Alerta de Cliente TOP (CRM)",
+          mensaje: `Cliente con mayor volumen de compra: <b>${clienteTop}</b> con <b>$${maxGastoCliente.toFixed(2)} MXN</b>.`
+        });
+      }
+    }
+
+    function mostrarModuloAdmin(modulo) {
+      ["erp", "scm", "crm", "empleados", "alertas"].forEach(m => {
+        document.getElementById(`modulo-${m}`).classList.add("hidden");
+      });
+      document.getElementById(`modulo-${modulo}`).classList.remove("hidden");
+      renderizarPanelAdmin();
+    }
+
+    async function renderizarPanelAdmin() {
+      let ventas = ventasBD;
+      try {
+        const resVentas = await fetch('/api/ventas');
+        if (resVentas.ok) {
+          const datos = await resVentas.json();
+          if (datos.length > 0) ventas = datos;
+        }
+      } catch (e) {}
+
+      const ingresosTotales = ventas.reduce((s, v) => s + v.total, 0);
+      document.getElementById("erp-ingresos").textContent = `$${ingresosTotales.toFixed(2)}`;
+      document.getElementById("erp-total-ventas").textContent = ventas.length;
+      document.getElementById("erp-ganancia").textContent = `$${(ingresosTotales * 0.40).toFixed(2)}`;
+
+      document.getElementById("erp-tabla-ventas").innerHTML = ventas.map(v => `
+        <tr>
+          <td><b>${v.idVenta || 'MC-1001'}</b></td>
+          <td>${v.cliente}</td>
+          <td><span class="badge-branch">${v.sucursal || 'Centro'}</span></td>
+          <td>${v.empleado || 'Asignado'}</td>
+          <td>${v.fecha ? new Date(v.fecha).toLocaleDateString() : 'Hoy'}</td>
+          <td>$${v.total}</td>
+          <td><span style="color:green; font-weight:bold;">Guardado en BD</span></td>
+        </tr>
+      `).join("");
+
+      let inventario = productosBase;
+      try {
+        const resInv = await fetch('/api/inventario');
+        if (resInv.ok) {
+          const datos = await resInv.json();
+          if (datos.length > 0) inventario = datos;
+        }
+      } catch (e) {}
+
+      const alertasBox = document.getElementById("scm-alertas-box");
+      let alertasHTML = "";
+
+      document.getElementById("scm-tabla-inventario").innerHTML = inventario.map(p => {
+        if (p.stock <= 3) {
+          alertasHTML += `<div style="background:#ffe6e6; padding:8px; border-radius:5px; margin-bottom:5px; color:#900;">⚠️ <b>Alerta SCM:</b> Quedan pocas unidades de ${p.nombre} (Stock: ${p.stock})</div>`;
+        }
+        return `
+          <tr>
+            <td>${p.nombre}</td>
+            <td>$${p.precio}</td>
+            <td><b>${p.stock}</b> unidades</td>
+            <td>${p.stock === 0 ? '<span style="color:red; font-weight:bold;">🚨 AGOTADO</span>' : p.stock <= 3 ? '<span style="color:orange; font-weight:bold;">⚠️ Reabastecer</span>' : '<span style="color:green;">Stock OK</span>'}</td>
+            <td><button class="btn-small" onclick="reabastecerBD(${p.id}, 10)">+ Reabastecer 10</button></td>
+          </tr>
+        `;
+      }).join("");
+
+      alertasBox.innerHTML = alertasHTML || `<p style="color:green;">Todos los niveles de stock están estables.</p>`;
+
+      const agrupadoClientes = {};
+      ventas.forEach(v => {
+        const key = v.telefono || v.cliente;
+        if (!agrupadoClientes[key]) {
+          agrupadoClientes[key] = { nombre: v.cliente, telefono: v.telefono || 'N/A', direccion: v.direccion || 'Local', totalComprado: 0, pedidosCount: 0 };
+        }
+        agrupadoClientes[key].totalComprado += v.total;
+        agrupadoClientes[key].pedidosCount += 1;
+      });
+
+      document.getElementById("crm-tabla-clientes").innerHTML = Object.values(agrupadoClientes).map(c => `
+        <tr>
+          <td><b>${c.nombre}</b></td>
+          <td>${c.telefono}</td>
+          <td>${c.direccion}</td>
+          <td>$${c.totalComprado.toFixed(2)} (${c.pedidosCount} compras)</td>
+          <td><b>${c.totalComprado >= 500 ? '⭐ Cliente VIP / TOP' : '👤 Cliente Frecuente'}</b></td>
+        </tr>
+      `).join("");
+
+      const acumEmp = {};
+      Object.keys(estructuraEmpleados).forEach(suc => {
+        estructuraEmpleados[suc].forEach(emp => {
+          acumEmp[`${emp}___${suc}`] = { empleado: emp, sucursal: suc, total: 0, conteo: 0 };
+        });
+      });
+
+      ventas.forEach(v => {
+        const key = `${v.empleado}___${v.sucursal}`;
+        if (acumEmp[key]) {
+          acumEmp[key].total += v.total;
+          acumEmp[key].conteo += 1;
+        }
+      });
+
+      const listaEmp = Object.values(acumEmp).sort((a,b) => b.total - a.total);
+      const empMasVendedor = listaEmp[0];
+
+      document.getElementById("empleado-top-semanal-banner").innerHTML = empMasVendedor && empMasVendedor.total > 0 ? `
+        <div class="alerta-box success">
+          🏆 <b>Empleado Destacado de la Semana:</b> ${empMasVendedor.empleado} (${empMasVendedor.sucursal}) con <b>$${empMasVendedor.total.toFixed(2)} MXN</b> vendidos.
+        </div>
+      ` : `<div class="alerta-box info">ℹ️ Aún no hay registros suficientes en el ciclo semanal.</div>`;
+
+      document.getElementById("empleados-tabla-desempeno").innerHTML = listaEmp.map(e => `
+        <tr>
+          <td><b>${e.empleado}</b></td>
+          <td><span class="badge-branch">${e.sucursal}</span></td>
+          <td>${e.conteo} ventas realizadas</td>
+          <td><b>$${e.total.toFixed(2)} MXN</b></td>
+          <td>${e.total > 0 && e.empleado === empMasVendedor.empleado ? '<span style="color:green; font-weight:bold;">🏆 Líder Semanal</span>' : 'Activo'}</td>
+        </tr>
+      `).join("");
+
+      document.getElementById("feed-notificaciones-gerente").innerHTML = notificacionesGerente.length > 0 ? notificacionesGerente.map(n => `
+        <div class="alerta-box ${n.tipo}">
+          <small><b>${n.fecha}</b></small><br>
+          <strong>${n.titulo}</strong>
+          <p style="margin:5px 0 0 0;">${n.mensaje}</p>
+        </div>
+      `).join("") : `<p style="color:#666;">No hay notificaciones pendientes.</p>`;
+    }
+
+    async function reabastecerBD(id, cantidad) {
+      const prod = productosBase.find(p => p.id === id);
+      if (prod) prod.stock += cantidad;
+
+      try {
+        await fetch('/api/inventario/reabastecer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, cantidad })
+        });
+      } catch (e) {}
+
+      showToast("Stock actualizado exitosamente");
+      generarMenu();
+      renderizarPanelAdmin();
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      verificarCookies();
+      generarMenu();
+      mostrarCategoria('postres');
+      actualizarEmpleadosPorSucursal();
+      cargarComentarios();
+    });
+  </script>
+</body>
+</html>
